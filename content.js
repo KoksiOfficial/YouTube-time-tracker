@@ -1,8 +1,12 @@
 (() => {
+  if (globalThis.__youtubeUsageTrackerLoaded) return;
+  globalThis.__youtubeUsageTrackerLoaded = true;
+
   const state = {
     settings: { ...DEFAULTS },
     lastTickAt: Date.now(),
-    pendingMs: 0,
+    savedMs: 0,
+    unsavedMs: 0,
     overlayOpen: false,
     overlayHeldClosed: false,
     ready: false,
@@ -46,7 +50,15 @@
   }
 
   function liveTodayMs() {
-    return (Number(state.settings.todayMs) || 0) + state.pendingMs;
+    return (Number(state.savedMs) || 0) + (Number(state.unsavedMs) || 0);
+  }
+
+  function setText(node, value) {
+    if (node && node.textContent !== value) node.textContent = value;
+  }
+
+  function setAttr(node, name, value) {
+    if (node && node.getAttribute(name) !== value) node.setAttribute(name, value);
   }
 
   function isOverLimit() {
@@ -95,9 +107,8 @@
   }
 
   async function flushPending() {
-    if (state.flushInFlight || state.pendingMs <= 0) return;
-    const delta = state.pendingMs;
-    state.pendingMs = 0;
+    if (state.flushInFlight || state.unsavedMs <= 0) return;
+    const delta = state.unsavedMs;
     state.flushInFlight = true;
     try {
       const response = await chrome.runtime.sendMessage({
@@ -105,10 +116,12 @@
         ms: delta,
       });
       if (!response?.ok) throw new Error(response?.error || "Failed to save watch time");
+      state.savedMs = response.todayMs;
       state.settings.todayMs = response.todayMs;
       state.settings.todayDate = localDateKey();
+      state.unsavedMs = Math.max(0, state.unsavedMs - delta);
     } catch (_error) {
-      state.pendingMs += delta;
+      // Keep unsaved time so the next flush can retry.
     } finally {
       state.flushInFlight = false;
     }
@@ -124,7 +137,8 @@
     if (state.settings.todayDate === today) return;
     state.settings.todayDate = today;
     state.settings.todayMs = 0;
-    state.pendingMs = 0;
+    state.savedMs = 0;
+    state.unsavedMs = 0;
     await chrome.storage.local.set({ todayDate: today, todayMs: 0 });
     hideOverlay();
   }
@@ -151,16 +165,18 @@
     const button = document.getElementById("yut-toggle");
     if (!button) return;
     const enabled = Boolean(state.settings.trackingEnabled);
-    button.dataset.enabled = String(enabled);
-    button.title = enabled
-      ? "Tracking is on. Click to pause for educational videos."
-      : "Tracking is paused. Click to turn it back on.";
-    const label = button.querySelector(".yut-label");
-    if (label) {
-      label.textContent = enabled
-        ? `Tracking ON · ${formatDuration(liveTodayMs())}`
-        : "Tracking paused";
-    }
+    setAttr(button, "data-enabled", String(enabled));
+    setAttr(
+      button,
+      "title",
+      enabled
+        ? "Tracking is on. Click to pause for educational videos."
+        : "Tracking is paused. Click to turn it back on."
+    );
+    setText(
+      button.querySelector(".yut-label"),
+      enabled ? `Tracking ON · ${formatDuration(liveTodayMs())}` : "Tracking paused"
+    );
   }
 
   function ensureOverlay() {
@@ -193,28 +209,38 @@
       });
     }
     attachToHost(overlay);
-    overlay.querySelector(".yut-art").src = overlayImageUrl();
-    overlay.querySelector(".yut-message").textContent =
-      state.settings.notificationMessage || DEFAULTS.notificationMessage;
-    overlay.querySelector(".yut-stats").textContent =
-      `Watched today: ${formatDuration(liveTodayMs())} / ${formatLimit(state.settings.thresholdMinutes)} min`;
+    const imageUrl = overlayImageUrl();
+    const art = overlay.querySelector(".yut-art");
+    if (art.getAttribute("src") !== imageUrl) art.src = imageUrl;
+    setText(
+      overlay.querySelector(".yut-message"),
+      state.settings.notificationMessage || DEFAULTS.notificationMessage
+    );
+    setText(
+      overlay.querySelector(".yut-stats"),
+      `Watched today: ${formatDuration(liveTodayMs())} / ${formatLimit(state.settings.thresholdMinutes)} min`
+    );
     return overlay;
   }
 
   function showOverlay() {
     if (!state.settings.trackingEnabled || !isOverLimit()) return;
+    const existing = document.getElementById("yut-overlay");
+    if (state.overlayOpen && existing && existing.dataset.open === "true") {
+      if (isVideoPlaying()) pauseAllVideos();
+      return;
+    }
     const overlay = ensureOverlay();
-    const wasOpen = state.overlayOpen;
     overlay.dataset.open = "true";
     state.overlayOpen = true;
     state.overlayHeldClosed = false;
     pauseAllVideos();
-    if (!wasOpen) playNotificationSound();
+    playNotificationSound();
   }
 
   function hideOverlay() {
     const overlay = document.getElementById("yut-overlay");
-    if (overlay) overlay.dataset.open = "false";
+    if (overlay) setAttr(overlay, "data-open", "false");
     state.overlayOpen = false;
   }
 
@@ -222,15 +248,14 @@
     if (!state.ready) return;
     if (!state.settings.trackingEnabled || !isOverLimit()) {
       state.overlayHeldClosed = false;
-      hideOverlay();
+      if (state.overlayOpen) hideOverlay();
       return;
     }
     if (!isTabFocused()) return;
-    if (state.overlayOpen) {
-      showOverlay();
+    if (state.overlayHeldClosed && !isVideoPlaying()) {
+      if (state.overlayOpen) hideOverlay();
       return;
     }
-    if (state.overlayHeldClosed && !isVideoPlaying()) return;
     showOverlay();
   }
 
@@ -256,8 +281,7 @@
       state.ready &&
       state.settings.trackingEnabled &&
       !state.overlayOpen &&
-      isTabFocused() &&
-      isVideoPlaying()
+      isTabFocused()
     );
   }
 
@@ -277,9 +301,9 @@
     const elapsed = now - state.lastTickAt;
     state.lastTickAt = now;
     if (shouldCount() && elapsed > 0) {
-      state.pendingMs += Math.min(elapsed, 2000);
+      state.unsavedMs += Math.min(elapsed, 2000);
     }
-    if (state.pendingMs >= 1000) await flushPending();
+    if (state.unsavedMs >= 1000) await flushPending();
     ensureToggle();
     maybeShowOverlay();
   }
@@ -287,7 +311,10 @@
   async function loadSettings() {
     const stored = await chrome.storage.local.get(DEFAULTS);
     state.settings = { ...DEFAULTS, ...stored };
+    state.savedMs = Number(state.settings.todayMs) || 0;
+    state.unsavedMs = 0;
     await resetIfNewDay();
+    state.savedMs = Number(state.settings.todayMs) || 0;
     state.ready = true;
     state.lastTickAt = Date.now();
     ensureToggle();
@@ -301,13 +328,17 @@
       if (key === "todayMs") continue;
       state.settings[key] = change.newValue;
     }
-    if (changes.todayMs && typeof changes.todayMs.newValue === "number") {
-      state.settings.todayMs = changes.todayMs.newValue;
+    if (changes.todayMs && typeof changes.todayMs.newValue === "number" && !state.flushInFlight) {
+      const nextSaved = changes.todayMs.newValue;
+      if (nextSaved < state.savedMs) state.unsavedMs = 0;
+      state.savedMs = nextSaved;
+      state.settings.todayMs = nextSaved;
     }
     updateToggle();
-    if (document.getElementById("yut-overlay")) ensureOverlay();
+    if (state.overlayOpen && document.getElementById("yut-overlay")) ensureOverlay();
     if (!state.settings.trackingEnabled) hideOverlay();
     else maybeShowOverlay();
+    if (changes.thresholdMinutes) maybeShowOverlay();
   });
 
   document.addEventListener("visibilitychange", () => {

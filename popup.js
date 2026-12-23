@@ -35,26 +35,43 @@ async function readState() {
   return state;
 }
 
+function setText(node, value) {
+  if (node && node.textContent !== value) node.textContent = value;
+}
+
+function setMediaSrc(node, value) {
+  if (!node) return;
+  if (node.dataset.src === value) return;
+  node.dataset.src = value;
+  node.src = value;
+}
+
 function render(state) {
   const limitMs = thresholdMs(state.thresholdMinutes);
   const ratio = Math.min(100, (state.todayMs / limitMs) * 100);
-  els.today.textContent = formatDuration(state.todayMs);
-  els.limit.textContent = `/ ${formatLimit(state.thresholdMinutes)} min`;
-  els.bar.style.width = `${ratio}%`;
-  els.toggle.textContent = state.trackingEnabled ? "Tracking ON" : "Tracking paused";
-  els.toggle.style.background = state.trackingEnabled ? "#ff4d6d" : "#546e7a";
-  els.status.textContent = state.trackingEnabled
-    ? "Counting only while a video is playing and this tab is focused."
+  const todayLabel = formatDuration(state.todayMs);
+  const limitLabel = `/ ${formatLimit(state.thresholdMinutes)} min`;
+  const toggleLabel = state.trackingEnabled ? "Tracking ON" : "Tracking paused";
+  const toggleColor = state.trackingEnabled ? "#ff4d6d" : "#546e7a";
+  const statusLabel = state.trackingEnabled
+    ? "Counting while a YouTube tab is focused."
     : "Tracking is paused. Educational videos will not add time.";
+  setText(els.today, todayLabel);
+  setText(els.limit, limitLabel);
+  if (els.bar.style.width !== `${ratio}%`) els.bar.style.width = `${ratio}%`;
+  setText(els.toggle, toggleLabel);
+  if (els.toggle.style.background !== toggleColor) els.toggle.style.background = toggleColor;
+  setText(els.status, statusLabel);
   if (document.activeElement !== els.threshold) {
-    els.threshold.value = String(clampThreshold(state.thresholdMinutes));
+    const thresholdValue = String(clampThreshold(state.thresholdMinutes));
+    if (els.threshold.value !== thresholdValue) els.threshold.value = thresholdValue;
   }
   if (document.activeElement !== els.message) {
-    els.message.value = state.notificationMessage || DEFAULTS.notificationMessage;
+    const messageValue = state.notificationMessage || DEFAULTS.notificationMessage;
+    if (els.message.value !== messageValue) els.message.value = messageValue;
   }
-  els.preview.src = state.overlayImageDataUrl || defaultImageUrl();
-  const audioSrc = state.overlayAudioDataUrl || defaultAudioUrl();
-  if (els.audioPreview.src !== audioSrc) els.audioPreview.src = audioSrc;
+  setMediaSrc(els.preview, state.overlayImageDataUrl || defaultImageUrl());
+  setMediaSrc(els.audioPreview, state.overlayAudioDataUrl || defaultAudioUrl());
 }
 
 async function refresh() {
@@ -90,11 +107,23 @@ els.toggle.addEventListener("click", async () => {
   await refresh();
 });
 
-els.threshold.addEventListener("change", async () => {
-  await chrome.storage.local.set({
-    thresholdMinutes: clampThreshold(els.threshold.value),
-  });
-  await refresh();
+async function saveThreshold() {
+  const raw = Number(els.threshold.value);
+  if (!Number.isFinite(raw) || raw <= 0) return;
+  const thresholdMinutes = clampThreshold(raw);
+  const state = await readState();
+  const limitMs = thresholdMs(thresholdMinutes);
+  els.limit.textContent = `/ ${formatLimit(thresholdMinutes)} min`;
+  els.bar.style.width = `${Math.min(100, (state.todayMs / limitMs) * 100)}%`;
+  await chrome.storage.local.set({ thresholdMinutes });
+}
+
+els.threshold.addEventListener("input", () => {
+  saveThreshold();
+});
+
+els.threshold.addEventListener("change", () => {
+  saveThreshold();
 });
 
 els.message.addEventListener("change", async () => {

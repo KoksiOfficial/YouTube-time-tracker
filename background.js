@@ -46,6 +46,39 @@ async function scheduleMidnightReset() {
   });
 }
 
+const YOUTUBE_TAB_URLS = [
+  "*://www.youtube.com/*",
+  "*://m.youtube.com/*",
+  "*://youtube.com/*",
+  "*://www.youtube-nocookie.com/*",
+];
+
+async function injectIntoOpenYouTubeTabs() {
+  const tabs = await chrome.tabs.query({ url: YOUTUBE_TAB_URLS });
+  await Promise.all(
+    tabs.map(async (tab) => {
+      if (!tab.id) return;
+      try {
+        const [{ result: alreadyLoaded } = {}] = await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          func: () => Boolean(globalThis.__youtubeUsageTrackerLoaded),
+        });
+        if (alreadyLoaded) return;
+        await chrome.scripting.insertCSS({
+          target: { tabId: tab.id },
+          files: ["content.css"],
+        });
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          files: ["shared.js", "content.js"],
+        });
+      } catch (_error) {
+        // Some YouTube tabs cannot be scripted, such as discarded or restricted pages.
+      }
+    })
+  );
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   const stored = await chrome.storage.local.get(null);
   const patch = {};
@@ -56,12 +89,14 @@ chrome.runtime.onInstalled.addListener(async () => {
   if (Object.keys(patch).length) await chrome.storage.local.set(patch);
   await scheduleMidnightReset();
   await updateBadge();
+  await injectIntoOpenYouTubeTabs();
 });
 
 chrome.runtime.onStartup.addListener(async () => {
   await ensureToday(await readState());
   await scheduleMidnightReset();
   await updateBadge();
+  await injectIntoOpenYouTubeTabs();
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -89,3 +124,4 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 updateBadge();
 scheduleMidnightReset();
+injectIntoOpenYouTubeTabs();

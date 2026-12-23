@@ -3,7 +3,7 @@
   "name": "YouTube Usage Tracker",
   "version": "1.0.0",
   "description": "Tracks focused YouTube watch time and shows a full-screen overlay when you hit your daily limit.",
-  "permissions": ["storage", "alarms"],
+  "permissions": ["storage", "alarms", "scripting"],
   "host_permissions": [
     "*://www.youtube.com/*",
     "*://m.youtube.com/*",

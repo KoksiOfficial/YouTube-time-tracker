@@ -13,7 +13,7 @@ A Brave/Chrome extension that tracks YouTube watch time and shows a full-screen 
 
 ## Use
 
-- Time counts only while a video is playing and the tab is focused.
+- Time counts while a YouTube tab is focused.
 - Click **Tracking ON** to pause tracking for educational videos. Click again to turn it back on.
 - Set the daily limit, message, image, and sound in the extension popup.
 - After the limit, the overlay appears. **I'll stop** closes it, and it comes back if you play a video again.
