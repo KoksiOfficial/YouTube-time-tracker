@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YouTube Usage Tracker</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <h1>YouTube Usage Tracker</h1>
+      <p id="status-line">Loading…</p>
+    </header>
+
+    <section class="meter">
+      <div class="meter-top">
+        <strong id="today-label">0m 00s</strong>
+        <span id="limit-label">/ 60 min</span>
+      </div>
+      <div class="bar"><div id="bar-fill"></div></div>
+    </section>
+
+    <button id="tracking-toggle" type="button">Tracking ON</button>
+
+    <label>
+      Daily limit (minutes)
+      <input id="threshold" type="number" min="0.01" max="1440" step="any" />
+    </label>
+
+    <label>
+      Overlay message
+      <textarea id="message" rows="3"></textarea>
+    </label>
+
+    <section class="image-block">
+      <div class="image-head">
+        <span>Overlay image</span>
+        <button id="reset-image" type="button" class="linkish">Use default</button>
+      </div>
+      <img id="image-preview" alt="Overlay preview" />
+      <label class="file-label">
+        Choose image
+        <input id="image-input" type="file" accept="image/*" />
+      </label>
+    </section>
+
+    <section class="image-block">
+      <div class="image-head">
+        <span>Notification audio</span>
+        <button id="reset-audio" type="button" class="linkish">Use default</button>
+      </div>
+      <audio id="audio-preview" controls></audio>
+      <label class="file-label">
+        Choose audio
+        <input id="audio-input" type="file" accept="audio/*" />
+      </label>
+    </section>
+
+    <button id="reset-today" type="button" class="secondary">Reset today's time</button>
+
+    <script src="shared.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

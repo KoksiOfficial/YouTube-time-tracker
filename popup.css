@@ -1,0 +1,125 @@
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  width: 340px;
+  padding: 16px;
+  background: #161218;
+  color: #f6eef8;
+  font: 13px/1.4 "Segoe UI", Arial, sans-serif;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+header p {
+  margin: 0 0 14px;
+  color: #cbb8d1;
+}
+
+.meter {
+  margin-bottom: 12px;
+}
+
+.meter-top {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #2d2432;
+}
+
+#bar-fill {
+  width: 0;
+  height: 100%;
+  background: #ff4d6d;
+}
+
+label {
+  display: block;
+  margin: 12px 0;
+  color: #dccfe0;
+}
+
+input[type="number"],
+textarea {
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid #3b2f42;
+  border-radius: 10px;
+  background: #221b27;
+  color: #fff;
+  font: inherit;
+}
+
+button {
+  width: 100%;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #ff4d6d;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button.secondary,
+button.linkish {
+  background: #2d2432;
+}
+
+button.linkish {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.image-block {
+  margin: 12px 0;
+}
+
+.image-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+#image-preview {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #2a2118;
+}
+
+#audio-preview {
+  display: block;
+  width: 100%;
+}
+
+.file-label {
+  margin-top: 8px;
+}
+
+.file-label input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
